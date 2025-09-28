@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trivia Desafío Puesta en Marcha HDS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .decorative-bar {
+            display: flex;
+            height: 16px;
+            width: 100%;
+        }
+        .bar-orange { background-color: #fe7d01; }
+        .bar-yellow { background-color: #feea03; }
+        .bar-celeste { background-color: #21b7ea; }
+        .bar-segment {
+            flex: 1;
+        }
+
+        /* --- ESTILOS DE BOTONES ACTUALIZADOS --- */
+
+        /* Botón Primario (Comenzar, Siguiente) */
+        .btn-primary {
+            background-color: #e5e7eb; /* Gris claro (deshabilitado) por defecto */
+            color: #9ca3af;
+            cursor: not-allowed;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .btn-primary:not(:disabled) {
+            background-color: #fe7d01; /* Naranja cuando está activo */
+            color: white;
+            cursor: pointer;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background-color: #d86a00; /* Naranja más oscuro al pasar el cursor */
+        }
+
+        /* Botón Secundario (Anterior) */
+        .btn-secondary {
+            background-color: #d1d5db; /* Gris por defecto (incluso si está activo) */
+            color: #1f2937;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .btn-secondary:not(:disabled) {
+            cursor: pointer;
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background-color: #21b7ea; /* Celeste SÓLO al pasar el cursor */
+            color: white;
+        }
+        .btn-secondary:disabled {
+            background-color: #e5e7eb; /* Gris más claro para deshabilitado */
+            color: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        .answer-option {
+            border: 2px solid #21b7ea;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+        .answer-option:hover:not(:disabled) {
+            transform: scale(1.02);
+            box-shadow: 0 4px 15px rgba(33, 183, 234, 0.2);
+        }
+        .answer-correct {
+            background-color: #d4edda !important;
+            border-color: #28a745 !important;
+            color: #155724 !important;
+        }
+        .answer-incorrect {
+            background-color: #f8d7da !important;
+            border-color: #dc3545 !important;
+            color: #721c24 !important;
+        }
+        .slide-in {
+            animation: slide-in 0.5s forwards;
+        }
+        @keyframes slide-in {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.4);
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        .loader-dark {
+            border: 3px solid rgba(55, 65, 81, 0.4);
+            border-top-color: #374151;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 flex flex-col min-h-screen">
+
+    <div class="decorative-bar">
+        <div class="bar-segment bar-orange"></div>
+        <div class="bar-segment bar-yellow"></div>
+        <div class="bar-segment bar-celeste"></div>
+    </div>
+
+    <main class="flex-grow flex items-center justify-center p-4">
+        <div id="app-container" class="w-full max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-lg">
+
+            <!-- Pantalla de Login (RUT) -->
+            <div id="login-screen">
+                <div class="text-center">
+                    <h1 class="text-3xl sm:text-4xl font-black text-gray-800 mb-2">Desafío Puesta en Marcha</h1>
+                    <h2 class="text-xl sm:text-2xl font-bold text-[#fe7d01] mb-6">¿Estás listo/a para el cambio?</h2>
+                    <p class="text-gray-600 mb-8">Ingresa tu RUT para comenzar o continuar con el desafío.</p>
+                </div>
+                <div class="mb-4">
+                    <label for="rut-input" class="block text-sm font-bold text-gray-700 mb-2">RUT (8 dígitos, sin guión ni dígito verificador)</label>
+                    <input type="text" id="rut-input" maxlength="8" class="block w-full px-4 py-3 text-lg border-2 border-gray-300 rounded-lg focus:ring-[#21b7ea] focus:border-[#21b7ea]" placeholder="Ej: 12345678">
+                    <p id="rut-error" class="text-red-500 text-sm mt-2 min-h-[40px]"></p>
+                </div>
+                <button id="start-btn" class="w-full btn-primary font-bold py-4 px-4 rounded-lg text-lg flex items-center justify-center h-[52px]" disabled>
+                    <span id="start-btn-text">Comenzar</span>
+                    <div id="start-loader" class="loader hidden"></div>
+                </button>
+            </div>
+            
+            <!-- Pantalla de Bienvenida (Usuario que regresa) -->
+            <div id="welcome-back-screen" class="hidden text-center">
+                <h2 class="text-3xl font-black mb-4">¡Qué bueno verte de nuevo!</h2>
+                <p id="welcome-back-message" class="text-lg mb-8"></p>
+                <button id="continue-btn" class="w-full btn-primary font-bold py-3 px-4 rounded-lg text-lg">
+                    Comenzar Sesión <span id="welcome-session-number"></span>
+                </button>
+            </div>
+
+            <!-- Pantalla de Trivia -->
+            <div id="trivia-screen" class="hidden">
+                <div id="progress-indicators" class="flex justify-between items-center mb-4 text-sm font-bold">
+                    <span id="session-indicator" class="bg-gray-200 text-gray-700 px-3 py-1 rounded-full"></span>
+                    <span id="question-indicator" class="bg-gray-200 text-gray-700 px-3 py-1 rounded-full"></span>
+                </div>
+                
+                <div class="bg-gray-100 p-6 rounded-lg mb-6 min-h-[120px] flex items-center justify-center">
+                    <h3 id="question-text" class="text-xl font-bold text-center"></h3>
+                </div>
+
+                <div id="answers-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Las opciones de respuesta se generan aquí -->
+                </div>
+
+                <div id="feedback-container" class="mt-4 text-center min-h-[50px]">
+                    <!-- Feedback de respuesta correcta/incorrecta -->
+                </div>
+                
+                <div class="flex justify-between mt-6">
+                    <button id="prev-btn" class="btn-secondary font-bold py-2 px-6 rounded-lg">&larr; Anterior</button>
+                    <button id="next-btn" class="btn-primary font-bold py-2 px-6 rounded-lg" disabled>Siguiente &rarr;</button>
+                </div>
+
+                <!-- Indicadores Dinámicos -->
+                <div class="mt-6 pt-4 border-t-2 border-gray-100">
+                    <div id="dynamic-indicators" class="flex flex-wrap justify-center items-center gap-x-3 gap-y-1 text-xs font-bold text-gray-600">
+                    </div>
+                </div>
+            </div>
+            
+             <!-- Pantalla de Fin de Sesión -->
+            <div id="session-end-screen" class="hidden text-center">
+                <h2 id="session-end-title" class="text-3xl font-black mb-4">¡Sesión Completada!</h2>
+                <p id="session-end-message" class="text-lg mb-6">¡Muy bien! Guarda tu progreso. Vuelve mañana para la siguiente sesión.</p>
+                <div class="bg-blue-50 p-4 rounded-lg mb-6">
+                    <p class="font-bold text-lg">Resultado de la sesión:</p>
+                    <p id="session-score-summary" class="text-2xl font-bold text-[#21b7ea]"></p>
+                </div>
+                <div class="mb-6">
+                    <label for="comments-box" class="block text-sm font-bold text-gray-700 mb-2">Comentarios o Sugerencias (Opcional)</label>
+                    <textarea id="comments-box" rows="4" class="w-full p-2 border-2 border-gray-300 rounded-lg focus:ring-[#21b7ea] focus:border-[#21b7ea]" placeholder="Tu opinión nos ayuda a mejorar..."></textarea>
+                </div>
+                <button id="exit-btn" class="w-full btn-primary font-bold py-3 px-4 rounded-lg text-lg flex items-center justify-center h-[48px]">
+                    <span id="exit-btn-text">Guardar y Salir</span>
+                    <div id="exit-loader" class="loader hidden"></div>
+                </button>
+            </div>
+
+            <!-- Pantalla Post-Sesión (Mensaje Motivacional) -->
+            <div id="post-session-screen" class="hidden text-center">
+                 <h2 class="text-3xl font-black mb-4">¡Gracias por tu participación!</h2>
+                 <p id="motivational-message" class="text-lg mb-8"></p>
+                 <button id="close-post-session-btn" class="w-full btn-primary font-bold py-3 px-4 rounded-lg text-lg">
+                     Cerrar
+                 </button>
+            </div>
+
+
+            <!-- Pantalla de Fin de Juego -->
+            <div id="game-over-screen" class="hidden text-center">
+                 <h2 class="text-3xl font-black mb-2">¡Desafío Completado!</h2>
+                 <p class="text-lg mb-4">¡Felicitaciones! Has finalizado todas las sesiones.</p>
+                 <div class="bg-yellow-50 p-6 rounded-lg">
+                    <p class="font-bold text-xl mb-2">Tu resultado final es:</p>
+                    <p id="final-score-summary" class="text-4xl font-black text-[#fe7d01] mb-2"></p>
+                    <p id="final-level-summary" class="text-2xl font-bold"></p>
+                 </div>
+            </div>
+
+        </div>
+    </main>
+
+    <div class="decorative-bar">
+        <div class="bar-segment bar-orange"></div>
+        <div class="bar-segment bar-yellow"></div>
+        <div class="bar-segment bar-celeste"></div>
+    </div>
+
+<script type="module">
+    // --- IMPORTACIONES DE FIREBASE ---
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getFirestore, doc, getDoc, setDoc, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    
+    // --- CONFIGURACIÓN DE FIREBASE ---
+    // IMPORTANTE: Reemplaza este objeto con la configuración de tu proyecto Firebase.
+    const firebaseConfig = {
+      apiKey: "AIzaSyB79Z7GXFe93mR_Py4MXVoi4gTWCr5ox3M",
+      authDomain: "trivia-hds-app.firebaseapp.com",
+      projectId: "trivia-hds-app",
+      storageBucket: "trivia-hds-app.appspot.com",
+      messagingSenderId: "206507117911",
+      appId: "1:206507117911:web:e4a063ecfaafaa9dc20212"
+    };
+
+    // --- INICIALIZACIÓN DE SERVICIOS ---
+    let db;
+    try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        enableIndexedDbPersistence(db)
+            .catch((err) => console.warn("Error al habilitar persistencia:", err.code));
+    } catch (error) {
+        console.error("Error inicializando Firebase:", error);
+        alert("Error crítico: No se pudo conectar con los servicios de la trivia.");
+    }
+
+    // --- DATOS DE LA TRIVIA ---
+    const questions = [
+        { question: "¿Cuántos edificios principales conforman las nuevas instalaciones?", options: ["2", "3", "4", "5"], correct: 1 },
+        { question: "¿Qué color identifica el edificio de Atención Abierta?", options: ["Turquesa", "Verde", "Azul marino", "Naranjo"], correct: 2 },
+        { question: "¿Qué servicio se ubica en el piso 2 del Edificio de Atención Cerrada?", options: ["Imagenología", "Unidad de Paciente Crítico", "Emergencia Hospitalaria", "Psiquiatría"], correct: 1 },
+        { question: "¿Cuántos casilleros (lockers) están destinados a funcionarios?", options: ["1.000", "1.800", "2.722", "3.500"], correct: 2 },
+        { question: "¿Cuántos puestos tiene nuevo casino?", options: ["50", "80", "576", "600"], correct: 2 },
+        { question: "¿Qué tecnología permite el control táctil en pabellones quirúrgicos?", options: ["Monitoreo eléctrico", "Climatización central", "Pabellones integrados", "Termopaneles"], correct: 2 },
+        { question: "¿Qué elemento asegura la autonomía eléctrica por 72 horas?", options: ["Planta de agua", "Sistema fotovoltaico", "Software de gestión de energía", "Respaldo y monitoreo eléctrico"], correct: 3 },
+        { question: "¿Cuántos estacionamientos liberados de pago hay para funcionarios?", options: ["803", "673", "494", "1.474"], correct: 0 },
+        { question: "¿Cuál es el propósito de los aisladores antisísmicos?", options: ["Reducir ruidos", "Disipar energía sísmica", "Climatizar ambientes", "Generar electricidad"], correct: 1 },
+        { question: "¿Cuántas camas totales tendrá el nuevo hospital?", options: ["360", "527", "450", "600"], correct: 1 },
+        { question: "¿Qué edificio está identificado con el color turquesa?", options: ["INGER", "Atención Abierta", "Atención Cerrada", "Emergencia"], correct: 2 },
+        { question: "¿Cuántas consultas médicas de especialidad existirán?", options: ["80", "95", "115", "130"], correct: 2 },
+        { question: "¿Qué material permite almacenar energía en las instalaciones?", options: ["Climatización central", "Termopaneles y paneles fotovoltaicos", "Aisladores antisísmicos", "Monitoreo eléctrico"], correct: 1 },
+        { question: "¿Qué unidad se encuentra en el Nivel 1 del Edificio de Atención Cerrada?", options: ["Quimioterapia Ambulatoria", "Imagenología", "Oftalmología", "Neurología"], correct: 1 },
+        { question: "¿Qué servicio se encuentra en el Nivel 1 del Edificio de Atención Abierta?", options: ["Oftalmología", "Dermatología", "Odontología", "Neurología"], correct: 0 },
+        { question: "¿Cuántos estacionamientos para usuarios con pago existirán en el nivel -2?", options: ["494", "673", "803", "360"], correct: 0 },
+        { question: "¿Qué unidad se incorpora en la nueva cartera de servicios?", options: ["Medicina Nuclear", "Medicina Familiar", "Laboratorio Clínico", "Traumatología"], correct: 0 },
+        { question: "¿Qué servicio clínico contará con hidroterapia?", options: ["Endoscopia", "Rehabilitación", "Psiquiatría", "Oftalmología"], correct: 1 },
+        { question: "¿Dónde se ubica Farmacia Ambulatoria de Edificio de Atención Abierta?", options: ["Subterráneo 1", "Nivel 1", "Nivel 2", "Nivel 3"], correct: 1 },
+        { question: "¿Qué nuevo espacio conecta Avenida Salvador con José Manuel Infante?", options: ["Pasillo Clínico", "Avenida Hospitalaria", "Puente Peatonal", "Pasaje Central"], correct: 1 },
+        { question: "¿Qué servicio se ubica en el piso -1 del Edificio de atención cerrada?", options: ["Neurología", "Laboratorio Central", "Imagenología", "Odontología"], correct: 1 },
+        { question: "¿Qué servicio se encuentra en el Nivel 3 del Edificio de Atención Abierta?", options: ["Imagenología", "Odontología", "Diálisis", "Pabellones Quirúrgicos"], correct: 1 },
+        { question: "¿En qué piso se ubica la Dirección del Hospital en el Edificio de Atención Cerrada?", options: ["Nivel 1", "Nivel 2", "Nivel 3", "Nivel 4"], correct: 3 },
+        { question: "¿Qué servicio de atención ambulatoria está en el Nivel 2 del Edificio Abierto?", options: ["Neurología", "Dermatología", "Quimioterapia Ambulatoria", "Psiquiatría"], correct: 2 },
+        { question: "¿Cuántos cupos de estacionamiento para bicicletas estarán disponibles en total?", options: ["20", "30", "40", "50"], correct: 3 },
+        { question: "¿Qué especialidad se ubica en el Nivel 3 del Edificio Abierto?", options: ["Rehabilitación", "Neurología", "Endoscopia", "Hematología Intensiva"], correct: 1 },
+        { question: "¿Cuál es la capacidad total de camas para área médico quirúrgico?", options: ["250", "360", "400", "527"], correct: 1 },
+        { question: "¿Qué tipo de habitaciones para usuarios reemplazarán las salas actuales de hospitalización?", options: ["Salas comunes sin baño", "Habitaciones con cuatro camas y dos baños", "Habitaciones dobles", "Habitaciones individuales únicamente"], correct: 1 },
+        { question: "¿Cuál es la superficie aproximada del helipuerto?", options: ["600 m²", "750 m²", "900 m²", "1.000 m²"], correct: 2 },
+        { question: "¿Qué sistema permite controlar temperatura, humedad y presión en algunos recintos?", options: ["Monitoreo eléctrico", "Climatización central", "Termopaneles", "Pabellones integrados"], correct: 1 },
+        { question: "¿Qué tecnología ayuda a disipar la energía de los movimientos telúricos?", options: ["Termopaneles", "Paneles fotovoltaicos", "Aisladores antisísmicos", "Climatización central"], correct: 2 },
+        { question: "¿Qué nivel del Edificio Cerrado cuenta con Unidad de Trauma Ocular?", options: ["Subterráneo 1", "Nivel 1", "Nivel 2", "Nivel 3"], correct: 1 },
+        { question: "¿Qué servicio se encuentra en el piso -1 del Edificio de atención cerrada junto a Diálisis?", options: ["Imagenología", "Medicina Física y Rehabilitación", "Oftalmología", "Neurología"], correct: 1 },
+        { question: "¿Qué servicio del piso -1 del Edificio de atención cerrada maneja transfusiones?", options: ["Anatomía Patológica", "Medicina Transfusional", "Endoscopia", "Cuidados Paliativos"], correct: 1 },
+        { question: "¿Qué piso del Edificio de atención cerrada alberga los Pabellones Quirúrgicos?", options: ["Nivel 1", "Nivel 2", "Nivel 3", "Nivel 4"], correct: 1 },
+        { question: "¿Qué servicio se encuentra en el Nivel 3 del Edificio de atención cerrada?", options: ["Imagenología", "Pabellones Quirúrgicos", "Hospitalización Indiferenciada", "Endoscopia"], correct: 2 },
+        { question: "¿Cuántos amortiguadores antisísmicos tiene la estructura?", options: ["200", "300", "439", "500"], correct: 2 },
+        { question: "¿En qué piso del edificio de atención abierto se encuentra la Toma de Muestras?", options: ["Subterráneo 1", "Nivel 1", "Nivel 2", "Nivel 3"], correct: 1 },
+        { question: "¿Qué sistema permite acceder a registros de imagenología en pabellón?", options: ["Climatización central", "Termopaneles", "Pabellones integrados", "Monitoreo eléctrico"], correct: 2 },
+        { question: "¿Qué nuevo equipamiento incluye Medicina Nuclear?", options: ["Densitometría ósea", "PET CT y SPECT", "Resonador óptico", "Termopaneles"], correct: 1 },
+        { question: "¿Qué organismo define las características técnicas de la concesión?", options: ["Concesionaria", "Ministerios de Salud y Ministerio de Obras Públicas", "Empresa constructora", "Consejo Consultivo"], correct: 1 },
+        { question: "¿Qué debe hacer cada unidad si un jefe no asiste a una charla informativa de Puesta en Marcha?", options: ["Suspender actividades", "Designar un representante que traspase la información en reuniones locales.", "Reagendar la charla", "Enviar correo de excusa"], correct: 1 },
+        { question: "¿Qué representa la Puesta en Marcha para los funcionarios?", options: ["Un proceso meramente administrativo", "Una mudanza rápida", "Una oportunidad de cambio, adaptación y mejora del entorno laboral", "Un cierre definitivo de servicios antiguos"], correct: 2 },
+        { question: "¿Qué beneficio principal ofrece el nuevo sistema de climatización central?", options: ["Reducir ruidos en pasillos", "Iluminación natural en pabellones", "Distribución de aire filtrado con control de temperatura y humedad", "Mayor número de estacionamientos"], correct: 2 },
+        { question: "¿En qué piso del Edificio de atención cerrada se encuentra la Unidad de Hematología Intensiva?", options: ["Nivel 1", "Nivel 2", "Nivel 3", "Nivel 4"], correct: 1 },
+        { question: "¿Qué ventaja entregan los termopaneles instalados en las nuevas dependencias?", options: ["Mejora del aislamiento sísmico", "Precalentamiento del agua y eficiencia energética", "Reducción de ruidos en pasillos", "Mayor capacidad de hospitalización"], correct: 1 },
+        { question: "¿Qué rol tiene la concesionaria en el modelo de gestión?", options: ["Definir las políticas de salud pública", "Construcción, mantenimiento y operación de servicios concesionados", "Contratar personal clínico", "Fijar los valores de las raciones del casino"], correct: 1 },
+        { question: "¿Cuál es el objetivo principal de la Gestión del Cambio en la Puesta en Marcha?", options: ["Reducir los costos del proyecto", "Acompañar a los equipos en la adaptación a las nuevas instalaciones y procesos", "Capacitar solo a los jefes de servicio", "Aumentar la productividad de inmediato sin ajustes"], correct: 1 },
+        { question: "¿Qué servicio clínico se ubica en el piso -1 del Edificio Cerrado junto a Esterilización?", options: ["Imagenología", "Quimioterapia Ambulatoria", "Farmacia y central de mezcla", "Endoscopia"], correct: 2 },
+        { question: "¿Cuántos pabellones en total contará el nuevo Hospital del Salvador incluyendo los de Angiografía?", options: ["24", "26", "22", "28"], correct: 1 }
+    ];
+
+    const levels = [
+        { minScore: 0, name: "🌱 Aprendiz en Marcha" },
+        { minScore: 105, name: "⚡ Impulsor del Cambio" },
+        { minScore: 155, name: "🚀 Experto en Transición" },
+        { minScore: 205, name: "🏅 Maestro/a de la Puesta en Marcha" },
+    ];
+
+    const SESSIONS_COUNT = 5;
+    const QUESTIONS_PER_SESSION = 10;
+    const POINTS_PER_CORRECT_ANSWER = 5;
+
+    // --- ELEMENTOS DEL DOM ---
+    const loginScreen = document.getElementById('login-screen');
+    const welcomeBackScreen = document.getElementById('welcome-back-screen');
+    const triviaScreen = document.getElementById('trivia-screen');
+    const sessionEndScreen = document.getElementById('session-end-screen');
+    const postSessionScreen = document.getElementById('post-session-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const rutInput = document.getElementById('rut-input');
+    const rutError = document.getElementById('rut-error');
+    const startBtn = document.getElementById('start-btn');
+    const startBtnText = document.getElementById('start-btn-text');
+    const startLoader = document.getElementById('start-loader');
+    const continueBtn = document.getElementById('continue-btn');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const exitBtn = document.getElementById('exit-btn');
+    const exitBtnText = document.getElementById('exit-btn-text');
+    const exitLoader = document.getElementById('exit-loader');
+    const closePostSessionBtn = document.getElementById('close-post-session-btn');
+    const questionText = document.getElementById('question-text');
+    const answersContainer = document.getElementById('answers-container');
+    const feedbackContainer = document.getElementById('feedback-container');
+    const sessionIndicator = document.getElementById('session-indicator');
+    const questionIndicator = document.getElementById('question-indicator');
+    const dynamicIndicators = document.getElementById('dynamic-indicators');
+
+    // --- ESTADO DEL JUEGO ---
+    let gameState = {};
+    let sessionState = {}; // Estado temporal para la sesión actual
+
+    // --- FUNCIONES AUXILIARES ---
+    const shuffleArray = (array) => {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    };
+
+    const getLevel = (score) => {
+        return [...levels].reverse().find(level => score >= level.minScore)?.name || levels[0].name;
+    };
+
+    // --- MANEJO DE UI ---
+    const showScreen = (screenId) => {
+        [loginScreen, welcomeBackScreen, triviaScreen, sessionEndScreen, postSessionScreen, gameOverScreen].forEach(screen => {
+            screen.classList.add('hidden');
+        });
+        document.getElementById(screenId).classList.remove('hidden');
+        document.getElementById(screenId).classList.add('slide-in');
+    };
+    
+    const toggleLoader = (button, textEl, loaderEl, isLoading) => {
+        if (isLoading) {
+            textEl.classList.add('hidden');
+            loaderEl.classList.remove('hidden');
+            button.disabled = true;
+        } else {
+            textEl.classList.remove('hidden');
+            loaderEl.classList.add('hidden');
+            button.id === 'start-btn' ? validateRut() : button.disabled = false;
+        }
+    };
+
+    const updateDynamicIndicators = () => {
+        const sessionScore = (sessionState.answers || []).filter(a => a && a.isCorrect).length * POINTS_PER_CORRECT_ANSWER;
+        const maxSessionScore = QUESTIONS_PER_SESSION * POINTS_PER_CORRECT_ANSWER;
+        dynamicIndicators.innerHTML = `
+            <span class="whitespace-nowrap"><strong>RUT:</strong> ${gameState.rut}</span> |
+            <span class="whitespace-nowrap"><strong>Pts. Acumulados:</strong> ${gameState.accumulatedScore}</span> |
+            <span class="whitespace-nowrap"><strong>Nivel:</strong> ${getLevel(gameState.accumulatedScore)}</span> |
+            <span class="whitespace-nowrap"><strong>Puntaje Diario:</strong> ${sessionScore} / ${maxSessionScore} pts.</span>`;
+    };
+
+    // --- LÓGICA PRINCIPAL DEL JUEGO ---
+    const validateRut = () => {
+        const rutValue = rutInput.value;
+        const isValid = /^\d{8}$/.test(rutValue);
+        startBtn.disabled = !isValid;
+        rutError.textContent = (isValid || rutValue.length === 0) ? '' : 'Ingresa 8 dígitos numéricos.';
+    };
+
+    const startTrivia = async () => {
+        const rut = rutInput.value;
+        toggleLoader(startBtn, startBtnText, startLoader, true);
+        
+        try {
+            const userDocRef = doc(db, "users", rut);
+            const userDocSnap = await getDoc(userDocRef);
+
+            if (userDocSnap.exists()) {
+                gameState = userDocSnap.data();
+            } else {
+                gameState = {
+                    rut: rut,
+                    currentSession: 1,
+                    accumulatedScore: 0,
+                    questionPool: shuffleArray(Array.from({ length: questions.length }, (_, i) => i)),
+                    sessionData: []
+                };
+            }
+
+            if (gameState.currentSession > SESSIONS_COUNT) {
+                displayGameOver();
+            } else if (gameState.currentSession > 1) {
+                displayWelcomeBack();
+            } else {
+                startSession();
+            }
+        } catch (error) {
+            console.error("Error al conectar con Firestore: ", error);
+            rutError.textContent = "Error de conexión. Revisa la consola para más detalles.";
+            toggleLoader(startBtn, startBtnText, startLoader, false);
+        }
+    };
+
+    const displayWelcomeBack = () => {
+        document.getElementById('welcome-back-message').textContent = `Estás a punto de comenzar la Sesión ${gameState.currentSession} de ${SESSIONS_COUNT}. ¡Vamos por esos puntos!`;
+        document.getElementById('welcome-session-number').textContent = gameState.currentSession;
+        showScreen('welcome-back-screen');
+        toggleLoader(startBtn, startBtnText, startLoader, false);
+    };
+
+    const startSession = () => {
+        const startIndex = (gameState.currentSession - 1) * QUESTIONS_PER_SESSION;
+        const sessionQuestionIndices = gameState.questionPool.slice(startIndex, startIndex + QUESTIONS_PER_SESSION);
+        
+        sessionState = {
+            questions: sessionQuestionIndices,
+            answers: new Array(QUESTIONS_PER_SESSION).fill(null),
+            currentIndex: 0
+        };
+        
+        showScreen('trivia-screen');
+        displayQuestion();
+        if (startLoader.classList.contains('hidden') === false) {
+             toggleLoader(startBtn, startBtnText, startLoader, false);
+        }
+    };
+
+    const displayQuestion = () => {
+        const questionObjIndex = sessionState.questions[sessionState.currentIndex];
+        const question = questions[questionObjIndex];
+        const userAnswer = sessionState.answers[sessionState.currentIndex];
+        
+        questionText.textContent = question.question;
+        answersContainer.innerHTML = '';
+        feedbackContainer.innerHTML = '';
+        nextBtn.disabled = userAnswer === null;
+
+        question.options.forEach((option, index) => {
+            const optionEl = document.createElement('button');
+            optionEl.className = 'answer-option p-4 rounded-lg text-left font-bold w-full';
+            optionEl.innerHTML = `<span class="font-bold mr-2">${String.fromCharCode(65 + index)}.</span> ${option}`;
+            optionEl.onclick = () => selectAnswer(index);
+            answersContainer.appendChild(optionEl);
+        });
+
+        if (userAnswer !== null) {
+            showAnswerFeedback(userAnswer.selectedIndex);
+        }
+        updateUI();
+    };
+
+    const selectAnswer = (selectedIndex) => {
+        if (sessionState.answers[sessionState.currentIndex] !== null) return;
+        const questionObjIndex = sessionState.questions[sessionState.currentIndex];
+        const isCorrect = selectedIndex === questions[questionObjIndex].correct;
+        sessionState.answers[sessionState.currentIndex] = { selectedIndex, isCorrect };
+        showAnswerFeedback(selectedIndex);
+        updateUI();
+        nextBtn.disabled = false;
+    };
+
+    const showAnswerFeedback = (selectedIndex) => {
+        const questionObjIndex = sessionState.questions[sessionState.currentIndex];
+        const correctIndex = questions[questionObjIndex].correct;
+        const isCorrect = selectedIndex === correctIndex;
+        
+        Array.from(answersContainer.children).forEach((btn, index) => {
+            btn.disabled = true;
+            if (index === correctIndex) btn.classList.add('answer-correct');
+            if (index === selectedIndex && !isCorrect) btn.classList.add('answer-incorrect');
+        });
+
+        feedbackContainer.innerHTML = `<div class="p-3 rounded-lg font-bold ${isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${isCorrect ? '✅ ¡Excelente! ¡Muy bien! 🥳' : `❌ Incorrecto. La respuesta correcta era la ${String.fromCharCode(65 + correctIndex)}.`}</div>`;
+    };
+
+    const updateUI = () => {
+        sessionIndicator.textContent = `Sesión ${gameState.currentSession} de ${SESSIONS_COUNT}`;
+        questionIndicator.textContent = `Pregunta ${sessionState.currentIndex + 1} de ${QUESTIONS_PER_SESSION}`;
+        prevBtn.disabled = sessionState.currentIndex === 0;
+        nextBtn.textContent = (sessionState.currentIndex === QUESTIONS_PER_SESSION - 1) ? "Finalizar Sesión" : "Siguiente →";
+        updateDynamicIndicators();
+    };
+
+    const prevQuestion = () => {
+        if (sessionState.currentIndex > 0) {
+            sessionState.currentIndex--;
+            displayQuestion();
+        }
+    };
+
+    const nextQuestion = () => {
+        if (!sessionState.answers[sessionState.currentIndex]) return;
+        if (sessionState.currentIndex < QUESTIONS_PER_SESSION - 1) {
+            sessionState.currentIndex++;
+            displayQuestion();
+        } else {
+            endSession();
+        }
+    };
+
+    const endSession = () => {
+        const sessionScore = sessionState.answers.filter(a => a && a.isCorrect).length * POINTS_PER_CORRECT_ANSWER;
+        document.getElementById('session-end-title').textContent = `¡Gracias por completar la Sesión ${gameState.currentSession}!`;
+        document.getElementById('session-score-summary').textContent = `${sessionScore} / ${QUESTIONS_PER_SESSION * POINTS_PER_CORRECT_ANSWER} Puntos`;
+        showScreen('session-end-screen');
+    };
+
+    const exitSession = async () => {
+        toggleLoader(exitBtn, exitBtnText, exitLoader, true);
+        
+        const sessionScore = sessionState.answers.filter(a => a && a.isCorrect).length * POINTS_PER_CORRECT_ANSWER;
+        const comments = document.getElementById('comments-box').value;
+        
+        const updatedGameState = { ...gameState };
+        updatedGameState.accumulatedScore += sessionScore;
+        updatedGameState.currentSession++;
+        updatedGameState.sessionData.push({
+            sessionNumber: gameState.currentSession -1,
+            score: sessionScore,
+            comments: comments,
+            date: new Date().toISOString()
+        });
+        
+        try {
+            await setDoc(doc(db, "users", updatedGameState.rut), updatedGameState);
+            gameState = updatedGameState;
+            
+            if (gameState.currentSession > SESSIONS_COUNT) {
+                displayGameOver();
+            } else {
+                displayPostSessionScreen(sessionScore);
+            }
+        } catch (error) {
+            console.error("Error al guardar en Firestore: ", error);
+            alert("No se pudo guardar tu progreso.");
+        } finally {
+            toggleLoader(exitBtn, exitBtnText, exitLoader, false);
+        }
+    };
+
+    const displayPostSessionScreen = (score) => {
+        const motivationalMessageEl = document.getElementById('motivational-message');
+        let message = '';
+        if (score <= 20) {
+            message = '¡No te desanimes! Cada pregunta es una oportunidad para aprender. ¡Te esperamos mañana para la revancha!';
+        } else if (score <= 40) {
+            message = '¡Buen trabajo! Estás demostrando un gran conocimiento. ¡Vuelve mañana para seguir sumando puntos!';
+        } else {
+            message = '¡Excelente puntaje! Eres un verdadero experto/a. ¡Vuelve mañana y demuéstranos que vas por el puntaje perfecto!';
+        }
+        motivationalMessageEl.textContent = message;
+        showScreen('post-session-screen');
+    };
+
+    const returnToLogin = () => {
+        rutInput.value = '';
+        validateRut();
+        showScreen('login-screen');
+    };
+
+    const displayGameOver = () => {
+        const totalPossible = SESSIONS_COUNT * QUESTIONS_PER_SESSION * POINTS_PER_CORRECT_ANSWER;
+        document.getElementById('final-score-summary').textContent = `${gameState.accumulatedScore} / ${totalPossible} Puntos`;
+        document.getElementById('final-level-summary').textContent = getLevel(gameState.accumulatedScore);
+        showScreen('game-over-screen');
+        toggleLoader(startBtn, startBtnText, startLoader, false);
+    };
+
+    // --- EVENT LISTENERS ---
+    rutInput.addEventListener('input', validateRut);
+    startBtn.addEventListener('click', startTrivia);
+    continueBtn.addEventListener('click', startSession);
+    prevBtn.addEventListener('click', prevQuestion);
+    nextBtn.addEventListener('click', nextQuestion);
+    exitBtn.addEventListener('click', exitSession);
+    closePostSessionBtn.addEventListener('click', returnToLogin);
+</script>
+
+</body>
+</html>
+
